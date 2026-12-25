@@ -1,3 +1,11 @@
+## 0.2.1
+
+Documentation-only release. No changes to the CLI, rules or public API.
+
+- Rewrite the README: a clearer pitch, sample CLI output, and details corrected to match the code
+- Fix the dartdoc examples in the library overview and `BaseRule` so they use the `ProjectAnalysisResult` returned by `AnalysisEngine.analyzeProject` and compile as written
+- Add `test/doc_examples_test.dart`, which runs the documented quick start and custom-rule examples so they stay in sync with the API
+
 ## 0.2.0
 
 - Upgrade `analyzer` dependency to `^14.1.0`
