@@ -20,9 +20,14 @@ import 'package:flutter_doctor_ai/src/utils/helpers.dart';
 ///
 ///   @override
 ///   List<Finding> analyze(CompilationUnit unit, String filePath) {
-///     // ... implementation
+///     final findings = <Finding>[];
+///     // ... visit `unit` and add a Finding for each match
+///     return findings;
 ///   }
 /// }
+///
+/// // Passing rules replaces the built-in set:
+/// final engine = AnalysisEngine(rules: [MyCustomRule()]);
 /// ```
 abstract class BaseRule {
   /// Unique identifier for this rule
