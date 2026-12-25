@@ -17,10 +17,12 @@
 ///
 ///   // Run analysis
 ///   final engine = AnalysisEngine();
-///   final findings = engine.analyzeProject(projectInfo.files);
+///   final result = engine.analyzeProject(projectInfo.files);
 ///
 ///   // Print results
-///   for (final finding in findings) {
+///   print('Found ${result.findings.length} issue(s) '
+///       'in ${result.totalWidgets} widget(s)');
+///   for (final finding in result.findings) {
 ///     print('[${finding.severity.name}] ${finding.message}');
 ///     print('  File: ${finding.filePath}:${finding.lineNumber}');
 ///   }
@@ -30,11 +32,14 @@
 /// ## AI Integration
 ///
 /// ```dart
-/// // Get AI-powered fix suggestions
+/// // Inside main() above, after the analysis.
+/// // Needs `import 'dart:io';` for File.
+/// // Get an AI-powered fix suggestion for one finding
 /// final ai = AIFactory.create('groq', 'your-api-key');
+/// final finding = result.findings.first;
 /// final suggestion = await ai.getSuggestion(
 ///   issue: finding.message,
-///   code: sourceCode,
+///   code: File(finding.filePath).readAsStringSync(),
 ///   filePath: finding.filePath,
 /// );
 /// print(suggestion);
