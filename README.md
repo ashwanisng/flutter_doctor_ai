@@ -1,10 +1,67 @@
 # flutter_doctor_ai
 
 [![pub package](https://img.shields.io/pub/v/flutter_doctor_ai.svg)](https://pub.dev/packages/flutter_doctor_ai)
+[![pub points](https://img.shields.io/pub/points/flutter_doctor_ai)](https://pub.dev/packages/flutter_doctor_ai/score)
 [![Dart SDK](https://img.shields.io/badge/dart-%3E%3D3.0.0-blue)](https://dart.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-AI-powered static analysis CLI and library for Flutter/Dart projects. Detect common anti-patterns, measure project health, and get AI-generated fix suggestions — all from a single command.
+**A health check for your Flutter codebase.** One command finds Flutter-specific problems that `dart analyze` doesn't flag, such as leaked controllers, `setState` after `await` and oversized `build()` methods, scores the project from 0 to 100, and can ask an AI model of your choice for a concrete fix.
+
+```bash
+dart pub global activate flutter_doctor_ai
+flutter_doctor_ai analyze path/to/your_app
+```
+
+<details open>
+<summary><b>What you get</b> (trimmed; numbers are illustrative)</summary>
+
+```
+🔍 Analyzing Flutter project...
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📊  CODE STATISTICS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Files:          42
+  Lines of code:  8,500
+  Classes:        67
+  Widgets:        30
+  Avg lines/file: 202
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔎  ISSUES FOUND
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Found 7 issue(s)
+
+  Summary:
+    ❌ Errors:   0
+    ⚠️  Warnings: 7
+    ℹ️  Info:     0
+
+  By Rule:
+    • large_build_method        3 issues (3 files)
+    • missing_dispose           2 issues (1 file)
+    • missing_mounted_check     1 issue (1 file)
+    • print_statement           1 issue (1 file)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🚨  TOP OFFENDERS (Large Build Methods)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  • home_screen.dart — 187 lines
+  • checkout_page.dart — 96 lines
+  • profile_screen.dart — 64 lines
+
+  💡 Run with --verbose to see all issues
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💯  HEALTH SCORE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+       🌟  98/100 (Grade: A)
+
+  Excellent! Your code is in great shape.
+  Issues per 1K lines: 0.8
+```
+
+</details>
 
 ---
 
@@ -37,6 +94,7 @@ Beyond static rules, it gives you a single **health score** so you can track cod
   - [Flags and options](#flags-and-options)
   - [AI suggestions](#ai-suggestions)
   - [JSON output](#json-output)
+- [What AI suggestions need](#what-ai-suggestions-need)
 - [AI Providers](#ai-providers)
   - [Groq](#groq)
   - [Gemini](#gemini)
@@ -58,7 +116,7 @@ Beyond static rules, it gives you a single **health score** so you can track cod
 
 ## Features
 
-- **5 built-in static rules** covering the most common Flutter anti-patterns
+- **5 built-in static rules** covering common Flutter anti-patterns
 - **Project health score** (0–100) with letter grade, normalised by lines of code
 - **AI-powered fix suggestions** from Groq, Gemini, OpenAI, or Anthropic
 - **Automatic model fallback** — if your chosen model is unavailable, the next one is tried automatically
@@ -131,7 +189,7 @@ flutter_doctor_ai analyze . --json
 flutter_doctor_ai analyze [project_path] [options]
 ```
 
-If `project_path` is omitted, the current directory is used.
+If `project_path` is omitted, the current directory is used. The path must contain a `pubspec.yaml`.
 
 ### Flags and options
 
@@ -146,7 +204,7 @@ If `project_path` is omitted, the current directory is used.
 
 ### AI suggestions
 
-When `--ai` is passed without `--api-key`, the tool enters an interactive setup wizard that prompts for provider, API key, and optionally a model name.
+When `--ai` is passed without `--api-key`, the tool starts an interactive setup that asks you to pick a provider, then a model from that provider's list, then your API key. `--provider` and `--model` only apply when you also pass `--api-key`.
 
 To run non-interactively (useful in scripts):
 
@@ -155,10 +213,10 @@ flutter_doctor_ai analyze . \
   --ai \
   --provider anthropic \
   --api-key sk-ant-... \
-  --model claude-sonnet-4-6
+  --model claude-3-5-haiku-20241022
 ```
 
-Suggestions are fetched for the **top 3 issues**, sorted by severity (errors first, then warnings, then info).
+Suggestions are fetched for the **top 3 issues**, sorted by severity (errors first, then warnings, then info). AI suggestions are only requested when issues are found, and are not part of `--json` output.
 
 ### JSON output
 
@@ -169,6 +227,20 @@ flutter_doctor_ai analyze . --json | jq '.healthScore'
 ```
 
 See [JSON Output Schema](#json-output-schema) for the full structure.
+
+---
+
+## What AI suggestions need
+
+Static analysis and the health score work fully offline. Only `--ai` contacts a provider, and it needs:
+
+- **An API key** for one of the four supported providers. Groq and Gemini offer free tiers; OpenAI and Anthropic are paid.
+- **A key in the expected format.** The tool checks it before calling the API: Groq keys start with `gsk_`, OpenAI keys with `sk-`, Anthropic keys with `sk-ant-`, and Gemini keys must be at least 20 characters.
+- **Network access** to the provider's API.
+
+For each of the top 3 issues, the tool sends the issue message, the file path and about 11 lines of source around the flagged line. Nothing else from your project leaves your machine. Keys come from the flag or the prompt and are not saved to disk.
+
+If the model you pick is unavailable, the tool tries the provider's other models in turn. An invalid key or a rate limit stops the run with a clear error instead of retrying.
 
 ---
 
@@ -210,6 +282,7 @@ flutter_doctor_ai analyze . --ai --provider gemini --api-key AIza...
 | `gemini-2.5-flash` | Default, fast and capable |
 | `gemini-2.5-pro` | Most capable |
 | `gemini-2.0-flash` | Stable release |
+| `gemini-1.5-flash-latest` | Older fallback |
 
 Get an API key at [aistudio.google.com](https://aistudio.google.com).
 
@@ -244,13 +317,13 @@ Claude models, known for strong code analysis and explanation quality.
 flutter_doctor_ai analyze . --ai --provider anthropic --api-key sk-ant-...
 ```
 
-**Default model:** `claude-haiku-4-5-20251001`
+**Default model:** `claude-sonnet-4-20250514`
 
 | Model | Notes |
 |---|---|
-| `claude-haiku-4-5-20251001` | Default, fastest Claude |
-| `claude-sonnet-4-6` | Best balance of speed and capability |
-| `claude-opus-4-6` | Most capable |
+| `claude-sonnet-4-20250514` | Default |
+| `claude-3-5-sonnet-20241022` | Fallback |
+| `claude-3-5-haiku-20241022` | Fastest |
 
 Get an API key at [console.anthropic.com](https://console.anthropic.com).
 
@@ -311,14 +384,19 @@ Future<void> main() async {
 
 ```dart
 import 'dart:io';
+import 'package:flutter_doctor_ai/flutter_doctor_ai.dart';
 
 Future<void> main() async {
+  final content = await File('lib/main.dart').readAsString();
   final file = DartFile(
+    name: 'main.dart',
     path: 'lib/main.dart',
-    content: await File('lib/main.dart').readAsString(),
+    content: content,
+    linesOfCode: content.split('\n').length,
   );
 
-  final findings = engine.analyzeFile(file);
+  final findings = AnalysisEngine().analyzeFile(file);
+  print('${findings.length} issue(s) in ${file.name}');
 }
 ```
 
@@ -339,7 +417,10 @@ final engine = AnalysisEngine(rules: [
 ```dart
 import 'package:flutter_doctor_ai/flutter_doctor_ai.dart';
 
-void main() {
+Future<void> main() async {
+  final projectInfo = await ProjectScanner().scan('/path/to/my_app');
+  final result = AnalysisEngine().analyzeProject(projectInfo.files);
+
   final scorer = HealthScorer(
     totalLines: projectInfo.totalLinesOfCode,
     findings: result.findings,
@@ -357,87 +438,73 @@ void main() {
 
 ## Analysis Rules
 
-All rules ship with the default `AnalysisEngine`. Each finding includes the rule name, file path, line number, a human-readable message, and an optional code suggestion.
+All rules ship with the default `AnalysisEngine` and all report at **warning** severity. The scanner reads every `.dart` file under your project's `lib/` folder. Each finding includes the rule name, file path, line number, a message and a suggested fix.
+
+The examples below show how each finding appears with `--verbose`.
 
 ### `large_build_method`
 
-**Severity:** warning
-
-Fires when a `build` method exceeds 50 lines. Long build methods are hard to read, test, and maintain. Extract subtrees into smaller widget methods or dedicated widget classes.
+Fires when a `build` method is longer than 50 lines. Long build methods are hard to read, test and maintain. The limit is configurable from the library with `LargeBuildRule(maxLines: 80)`.
 
 ```
-WARNING  large_build_method
-  lib/screens/home_screen.dart:12
-  build() method is 87 lines long. Consider breaking it into smaller widgets.
-  Suggestion: Extract subtrees into private widget methods or separate Widget classes.
+  ⚠️ home_screen.dart:12
+     Build method is 87 lines long, which exceeds the maximum of 50 lines.
+     💡 Extract parts into separate widget classes or helper methods.
 ```
 
 ---
 
 ### `empty_setstate`
 
-**Severity:** warning
-
-Fires when `setState(() {})` is called with an empty closure. An empty `setState` triggers a rebuild with no state change, wasting CPU cycles and causing unnecessary repaints.
+Fires when `setState(() {})` is called with an empty closure. An empty `setState` triggers a rebuild with no state change.
 
 ```
-WARNING  empty_setstate
-  lib/widgets/counter.dart:34
-  Empty setState() call found. Remove it or move state changes inside the closure.
+  ⚠️ counter.dart:34
+     setState has an empty body
+     💡 Add state changes inside setState or remove it.
 ```
 
 ---
 
 ### `print_statement`
 
-**Severity:** info
-
-Fires when a top-level `print()` call is found in production code (files outside `test/`). Use a structured logging package instead, and remove debug prints before shipping.
+Fires on `print()` calls. Files inside a `cli` or `bin` folder, and files named `helpers.dart`, are skipped, since printing is intentional there.
 
 ```
-INFO  print_statement
-  lib/services/auth_service.dart:56
-  Avoid using print() in production code.
-  Suggestion: Use a logging package such as 'logger' or 'logging'.
+  ⚠️ auth_service.dart:56
+     Avoid using print statements in production code
+     💡 Consider using a logging package like logger or flutter_logs for better control over logging.
 ```
 
 ---
 
 ### `missing_mounted_check`
 
-**Severity:** warning
-
-Fires when `setState` is called inside an `async` function body without a preceding `if (mounted)` guard. Calling `setState` on an unmounted widget throws a runtime exception.
+Fires when `setState` is called after an `await` in an async method or closure without an `if (mounted)` or `if (!mounted) return;` check since the last `await`. Calling `setState` on an unmounted widget throws at runtime.
 
 ```
-WARNING  missing_mounted_check
-  lib/screens/detail_screen.dart:78
-  setState() called in async context without mounted check.
-  Suggestion: Add `if (!mounted) return;` before calling setState().
+  ⚠️ detail_screen.dart:78
+     setState called after await without checking if widget is still mounted.
+     💡 Add "if (!mounted) return;" before calling setState after an await.
 ```
 
 ---
 
 ### `missing_dispose`
 
-**Severity:** warning
+Looks at `State` subclasses with fields whose type looks disposable: any type name containing `Controller`, `Stream`, `Subscription`, `Animation` or `FocusNode` (for example `AnimationController`, `TextEditingController`, `ScrollController`, `StreamSubscription`). It fires when:
 
-Fires on `State` subclasses that declare disposable fields (`AnimationController`, `TextEditingController`, `ScrollController`, `TabController`, `PageController`, `FocusNode`, `StreamController`, `StreamSubscription`, etc.) but:
-
-1. Have **no `dispose()` method** at all, or
-2. Have a `dispose()` method that **does not call `.dispose()`/`.close()`/`.cancel()`** on every disposable field, or
-3. Have a `dispose()` method that **does not call `super.dispose()`**.
+1. The class has **no `dispose()` method** at all, or
+2. `dispose()` does **not call `.dispose()`, `.close()` or `.cancel()`** on every such field, or
+3. `dispose()` does **not call `super.dispose()`**.
 
 ```
-WARNING  missing_dispose
-  lib/screens/profile_screen.dart:10
-  Field "_tabController" is not disposed in dispose() method.
-  Suggestion: Add _tabController.dispose() inside the dispose() method.
-
-WARNING  missing_dispose
-  lib/screens/profile_screen.dart:10
-  super.dispose() is not called in dispose() method.
-  Suggestion: Add super.dispose() at the end of dispose() method.
+  ⚠️ profile_screen.dart:10
+     Field "_tabController" is not disposed in dispose() method.
+     💡 Add _tabController.dispose() inside the dispose() method.
+  ⚠️ profile_screen.dart:10
+     super.dispose() is not called in dispose() method.
+     💡 Add super.dispose() at the end of dispose() method.
 ```
 
 ---
@@ -524,13 +591,13 @@ When `--json` is passed, the tool writes a single JSON object to `stdout`. The s
   "summary": {
     "total": 7,
     "errors": 0,
-    "warnings": 6,
-    "info": 1
+    "warnings": 7,
+    "info": 0
   },
   "healthScore": {
-    "score": 82,
-    "grade": "B",
-    "issuesPerKLOC": 7.18
+    "score": 98,
+    "grade": "A",
+    "issuesPerKLOC": 0.82
   },
   "findings": [
     {
@@ -546,6 +613,8 @@ When `--json` is passed, the tool writes a single JSON object to `stdout`. The s
 ```
 
 ### CI/CD integration example
+
+The command exits with `0` whenever the analysis runs, even if issues are found, and with `1` on errors such as a missing `pubspec.yaml`. To fail a build on code quality, check the health score:
 
 ```yaml
 # .github/workflows/analysis.yml
