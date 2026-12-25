@@ -148,7 +148,7 @@ Add the package to your `pubspec.yaml` to use it programmatically:
 
 ```yaml
 dependencies:
-  flutter_doctor_ai: ^0.2.0
+  flutter_doctor_ai: ^0.2.1
 ```
 
 ```bash
